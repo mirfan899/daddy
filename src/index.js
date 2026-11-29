@@ -314,14 +314,21 @@ function setupGeneralIpcHandlers() {
             }
 
             const source = sources.find(s => s.display_id === targetDisplay.id.toString()) || sources[0];
-            // Crop browser chrome (tabs, address bar, bookmarks bar) off the top before sending to the vision API.
-            // Chrome/Edge draw this bar at a fixed height in logical pixels (~120), so convert it to a fraction of the
-            // display's logical height and apply that to the actual image height. Works for any resolution and DPI scaling.
+            // Crop to the display's work area (drops the Windows taskbar, wherever it is docked), minus the browser chrome
+            // (tabs, address bar, bookmarks bar) at the top. Chrome/Edge draw that at ~120 logical px, so everything is
+            // computed in logical px and scaled to the actual image size. Works for any resolution and DPI scaling.
             // ponytail: assumes a maximized browser with bookmarks bar; tune BROWSER_CHROME_DIP if your layout differs.
             const BROWSER_CHROME_DIP = 120;
             const full = source.thumbnail.getSize();
-            const cropTop = Math.min(Math.round((full.height * BROWSER_CHROME_DIP) / height), full.height - 1);
-            const img = source.thumbnail.crop({ x: 0, y: cropTop, width: full.width, height: full.height - cropTop });
+            const { bounds, workArea } = targetDisplay;
+            const kx = full.width / width;
+            const ky = full.height / height;
+            const left = Math.round((workArea.x - bounds.x) * kx);
+            const right = Math.round((workArea.x - bounds.x + workArea.width) * kx);
+            const bottom = Math.round((workArea.y - bounds.y + workArea.height) * ky);
+            const top = Math.min(Math.round((workArea.y - bounds.y + BROWSER_CHROME_DIP) * ky), bottom - 1);
+            const crop = { x: left, y: top, width: Math.max(1, right - left), height: bottom - top };
+            const img = source.thumbnail.crop(crop);
 
             let qualityVal = 70;
             if (quality === 'high') qualityVal = 85;
@@ -333,8 +340,8 @@ function setupGeneralIpcHandlers() {
             return {
                 success: true,
                 data: base64Data,
-                width: full.width,
-                height: full.height - cropTop,
+                width: crop.width,
+                height: crop.height,
             };
         } catch (error) {
             if (mainWindow && !mainWindow.isDestroyed()) {
