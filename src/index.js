@@ -314,7 +314,14 @@ function setupGeneralIpcHandlers() {
             }
 
             const source = sources.find(s => s.display_id === targetDisplay.id.toString()) || sources[0];
-            const img = source.thumbnail;
+            // Crop browser chrome (tabs, address bar, bookmarks bar) off the top before sending to the vision API.
+            // Chrome/Edge draw this bar at a fixed height in logical pixels (~120), so convert it to a fraction of the
+            // display's logical height and apply that to the actual image height. Works for any resolution and DPI scaling.
+            // ponytail: assumes a maximized browser with bookmarks bar; tune BROWSER_CHROME_DIP if your layout differs.
+            const BROWSER_CHROME_DIP = 120;
+            const full = source.thumbnail.getSize();
+            const cropTop = Math.min(Math.round((full.height * BROWSER_CHROME_DIP) / height), full.height - 1);
+            const img = source.thumbnail.crop({ x: 0, y: cropTop, width: full.width, height: full.height - cropTop });
 
             let qualityVal = 70;
             if (quality === 'high') qualityVal = 85;
@@ -326,8 +333,8 @@ function setupGeneralIpcHandlers() {
             return {
                 success: true,
                 data: base64Data,
-                width: thumbW,
-                height: thumbH,
+                width: full.width,
+                height: full.height - cropTop,
             };
         } catch (error) {
             if (mainWindow && !mainWindow.isDestroyed()) {
