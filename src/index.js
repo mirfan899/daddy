@@ -37,6 +37,7 @@ app.whenReady().then(async () => {
 
     // Trigger screen recording permission prompt on macOS if not already granted
     if (process.platform === 'darwin') {
+        app.dock.hide();
         const { desktopCapturer } = require('electron');
         desktopCapturer.getSources({ types: ['screen'] }).catch(() => {});
     }
