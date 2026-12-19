@@ -12,14 +12,17 @@ module.exports = {
         // use `security find-identity -v -p codesigning` to find your identity
         // for macos signing
         // also fuck apple
-        // osxSign: {
-        //    identity: '<paste your identity here>',
-        //   optionsForFile: (filePath) => {
-        //       return {
-        //           entitlements: 'entitlements.plist',
-        //       };
-        //   },
-        // },
+        // Ad-hoc signature ('-'): re-signs the app after packaging so its signature matches Daddy's Info.plist and bundle ID.
+        // Without it macOS refuses the microphone with no prompt. For distribution, put a Developer ID identity here.
+        osxSign: {
+            identity: '-',
+            identityValidation: false,
+            optionsForFile: filePath => {
+                return {
+                    entitlements: 'entitlements.plist',
+                };
+            },
+        },
         // notarize if off cuz i ran this for 6 hours and it still didnt finish
         // osxNotarize: {
         //    appleId: 'your apple id',

@@ -37,6 +37,14 @@ app.whenReady().then(async () => {
 
     // Trigger screen recording permission prompt on macOS if not already granted
     if (process.platform === 'darwin') {
+        // Ask for the microphone explicitly: a packaged app opened from Finder gets no prompt from getUserMedia alone.
+        const { systemPreferences } = require('electron');
+        const micStatus = systemPreferences.getMediaAccessStatus('microphone');
+        console.log('Microphone access status:', micStatus);
+        if (micStatus === 'not-determined') {
+            const granted = await systemPreferences.askForMediaAccess('microphone').catch(() => false);
+            console.log('Microphone access granted:', granted);
+        }
         app.dock.hide();
         const { desktopCapturer } = require('electron');
         desktopCapturer.getSources({ types: ['screen'] }).catch(() => {});

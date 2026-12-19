@@ -8,6 +8,8 @@ let audioProcessor = null;
 let micAudioProcessor = null;
 let audioBuffer = [];
 const SAMPLE_RATE = 16000; // Gemini Live native input rate
+// SystemAudioDump sends macOS system audio at 24 kHz; the mic must match it, as a Live session rejects a rate change.
+const MAC_SYSTEM_AUDIO_RATE = 24000;
 const AUDIO_CHUNK_DURATION = 0.1; // seconds
 const BUFFER_SIZE = 4096; // Increased buffer size for smoother audio
 
@@ -234,7 +236,7 @@ async function startCapture(screenshotIntervalSeconds = 5, imageQuality = 'mediu
                 try {
                     micStream = await navigator.mediaDevices.getUserMedia({
                         audio: {
-                            sampleRate: SAMPLE_RATE,
+                            sampleRate: MAC_SYSTEM_AUDIO_RATE,
                             channelCount: 1,
                             echoCancellation: true,
                             noiseSuppression: true,
@@ -243,7 +245,7 @@ async function startCapture(screenshotIntervalSeconds = 5, imageQuality = 'mediu
                         video: false,
                     });
                     console.log('macOS microphone capture started');
-                    setupLinuxMicProcessing(micStream);
+                    setupLinuxMicProcessing(micStream, MAC_SYSTEM_AUDIO_RATE);
                 } catch (micError) {
                     console.warn('Failed to get microphone access on macOS:', micError);
                 }
@@ -368,14 +370,14 @@ async function startCapture(screenshotIntervalSeconds = 5, imageQuality = 'mediu
     }
 }
 
-function setupLinuxMicProcessing(micStream) {
-    // Setup microphone audio processing for Linux
-    const micAudioContext = new AudioContext({ sampleRate: SAMPLE_RATE });
+function setupLinuxMicProcessing(micStream, sampleRate = SAMPLE_RATE) {
+    // Setup microphone audio processing (Linux, Windows; macOS passes SystemAudioDump's rate)
+    const micAudioContext = new AudioContext({ sampleRate });
     const micSource = micAudioContext.createMediaStreamSource(micStream);
     const micProcessor = micAudioContext.createScriptProcessor(BUFFER_SIZE, 1, 1);
 
     let audioBuffer = [];
-    const samplesPerChunk = SAMPLE_RATE * AUDIO_CHUNK_DURATION;
+    const samplesPerChunk = sampleRate * AUDIO_CHUNK_DURATION;
 
     micProcessor.onaudioprocess = async e => {
         const inputData = e.inputBuffer.getChannelData(0);
@@ -389,7 +391,7 @@ function setupLinuxMicProcessing(micStream) {
 
             await ipcRenderer.invoke('send-mic-audio-content', {
                 data: base64Data,
-                mimeType: `audio/pcm;rate=${SAMPLE_RATE}`,
+                mimeType: `audio/pcm;rate=${sampleRate}`,
             });
         }
     };
